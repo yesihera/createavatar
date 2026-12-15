@@ -202,6 +202,24 @@ const DEFAULT={gender:'girl',skin:'#f1c27d',shape:'average',bg:0,eyes:'round',ey
 let S=Object.assign({},DEFAULT);
 </script>
 <script>
+/* ---------- soft shading helpers ---------- */
+let SID=0;
+const OL='#1b0f2e';
+function soft(uid,d,fill,o){
+ o=o||{};const id=uid+'c'+(SID++);
+ const shc=o.shc||OL,sh=o.sh==null?.3:o.sh,bw=o.bw||7;
+ return `<clipPath id="${id}"><path d="${d}"/></clipPath>`+
+  (o.rb?`<path d="${d}" fill="${o.rb}" stroke="${o.rb}" stroke-width="3" stroke-linejoin="round"/>`:'')+
+  `<path d="${d}" fill="${fill}"/><g clip-path="url(#${id})">`+
+  (sh?`<path d="${d}" fill="none" stroke="${shc}" stroke-opacity="${sh}" stroke-width="${bw*2}" filter="url(#${uid}bl)"/>`:'')+
+  (o.hl===false?'':`<rect width="200" height="360" fill="url(#${uid}lt)"/>`)+(o.extra||'')+`</g>`+
+  `<path d="${d}" fill="none" stroke="${o.olc||OL}" stroke-opacity="${o.ol==null?.16:o.ol}" stroke-width=".8" stroke-linejoin="round"/>`;
+}
+const rrD=(x,y,w,h,r)=>`M${x+r},${y} H${x+w-r} Q${x+w},${y} ${x+w},${y+r} V${y+h-r} Q${x+w},${y+h} ${x+w-r},${y+h} H${x+r} Q${x},${y+h} ${x},${y+h-r} V${y+r} Q${x},${y} ${x+r},${y}Z`;
+const elD=(cx,cy,rx,ry)=>`M${cx-rx},${cy} A${rx},${ry} 0 1 0 ${cx+rx},${cy} A${rx},${ry} 0 1 0 ${cx-rx},${cy}Z`;
+const blurLine=(d,col,op,w,f)=>`<path d="${d}" fill="none" stroke="${col}" stroke-opacity="${op}" stroke-width="${w}" stroke-linecap="round" filter="url(#${f})"/>`;
+</script>
+<script>
 /* ---------- patterns ---------- */
 function patDef(id,kind,base,pc){
  const B=(w,h)=>`<rect width="${w}" height="${h}" fill="${base}"/>`;
@@ -223,37 +241,41 @@ function patDef(id,kind,base,pc){
 }
 const fillOf=(id,kind,base)=>kind==='solid'?base:`url(#${id})`;
 
-/* ---------- hair ---------- */
-function hairParts(S){
- const c=S.hairColor,st=shade(c,-.3),hl=shade(c,.22);
- const F=(d,extra='')=>`<path d="${d}" fill="${c}" stroke="${st}" stroke-width="1.2" stroke-linejoin="round"/>${extra}`;
+</script>
+<script>
+/* ---------- hair (soft) ---------- */
+function hairParts(S,uid){
+ const c=S.hairColor,G=`url(#${uid}hg)`,shc=shade(c,-.65);
+ const o=(extra)=>({shc,sh:.45,bw:6,rb:c,extra,ol:.2});
+ const sheen=(d)=>blurLine(d,'#fff',.4,4,uid+'b1');
+ const strands=`<g fill="none" stroke="${shade(c,-.45)}" stroke-opacity=".22" stroke-width=".9" stroke-linecap="round"><path d="M72 40 C62 80 66 140 62 196"/><path d="M84 36 C76 90 80 150 76 198"/><path d="M116 36 C124 90 120 150 124 198"/><path d="M128 40 C138 80 134 140 138 196"/><path d="M100 32 C98 90 102 150 100 200"/></g>`;
+ const P=(d,ex)=>soft(uid,d,G,o(ex));
  const cap='M65 82 C60 48 80 36 100 36 C122 36 140 48 135 82 C131 68 126 60 114 56 C104 62 90 62 80 56 C72 62 67 70 65 82Z';
- const back='',pulled='M66 78 C62 48 82 38 100 38 C118 38 138 48 134 78 C128 62 116 56 100 56 C84 56 72 62 66 78Z';
- const hl1=`<path d="M78 52 C88 46 100 45 112 48" stroke="${hl}" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".7"/>`;
+ const pulled='M66 78 C62 48 82 38 100 38 C118 38 138 48 134 78 C128 62 116 56 100 56 C84 56 72 62 66 78Z';
+ const sh1=sheen('M78 50 C88 44 102 43 114 47');
  let b='',f='';
  switch(S.hair){
-  case 'buzz': f=F('M67 76 C65 52 82 43 100 43 C118 43 135 52 133 76 C128 62 116 55 100 55 C84 55 72 62 67 76Z');break;
-  case 'short': f=F(cap,hl1);break;
-  case 'sideswept': f=F('M64 86 C58 46 84 34 106 36 C128 38 140 56 136 86 C134 70 126 58 108 52 C94 60 76 62 64 86Z',hl1);break;
-  case 'spiky': f=F('M66 76 L60 50 L77 58 L80 34 L95 52 L106 30 L114 52 L130 36 L128 58 L142 50 L134 76 C130 64 118 58 100 58 C84 58 72 64 66 76Z');break;
-  case 'messy': f=F('M64 84 C56 52 74 36 98 34 C124 32 142 52 136 84 C136 70 128 62 120 58 L116 68 L108 56 L98 68 L90 56 L82 66 L76 58 C70 64 66 72 64 84Z',hl1);break;
-  case 'bob': b=F('M62 86 C56 46 80 32 100 32 C122 32 146 46 138 86 L140 124 C132 130 124 126 122 118 L78 118 C76 126 68 130 60 124Z');f=F('M64 80 C60 46 82 36 100 36 C120 36 140 46 136 80 L132 66 C116 70 84 70 68 66Z');break;
-  case 'long': b=F('M62 82 C56 44 80 32 100 32 C122 32 146 44 138 82 L144 190 C132 196 122 190 120 180 L118 120 L82 120 L80 180 C78 190 68 196 56 190Z');f=F('M64 84 C60 48 80 36 100 36 C122 36 140 48 136 84 C132 66 122 56 102 52 C88 58 72 66 64 84Z',hl1);break;
-  case 'longwavy': b=F('M62 82 C54 44 80 32 100 32 C122 32 148 44 138 82 C150 110 130 130 142 150 C150 170 132 180 140 196 C128 202 120 190 120 176 L118 120 L82 120 C80 190 72 202 60 196 C68 180 50 170 58 150 C70 130 50 110 62 82Z');f=F('M64 84 C60 48 80 36 100 36 C122 36 140 48 136 84 C132 66 122 56 102 52 C88 58 72 66 64 84Z',hl1);break;
-  case 'ponytail': b=F('M126 66 C152 62 164 92 156 114 C150 134 160 152 152 172 C140 152 130 142 134 120 C128 100 124 84 126 66Z');f=F(pulled,hl1+`<circle cx="130" cy="70" r="4" fill="#ff5fa8"/>`);break;
-  case 'pigtails': b=F('M68 72 C44 70 34 104 44 134 C54 146 66 132 68 116Z')+F('M132 72 C156 70 166 104 156 134 C146 146 134 132 132 116Z');f=F('M64 84 C60 48 80 36 100 36 C122 36 140 48 136 84 C132 66 122 56 102 52 C88 58 72 66 64 84Z',hl1+`<circle cx="66" cy="76" r="4" fill="#ff5fa8"/><circle cx="134" cy="76" r="4" fill="#ff5fa8"/>`);break;
-  case 'bun': f=F(pulled,hl1)+`<circle cx="100" cy="30" r="15" fill="${c}" stroke="${st}" stroke-width="1.2"/><path d="M90 30 C96 24 104 24 110 30" stroke="${hl}" stroke-width="2" fill="none" opacity=".7"/>`;break;
-  case 'braid': {let e='';for(let i=0;i<7;i++)e+=`<ellipse cx="${132+(i%2?4:-2)+i*1.2}" cy="${96+i*15}" rx="8" ry="10" fill="${c}" stroke="${st}" stroke-width="1.2"/>`;b=e;f=F(pulled,hl1+`<circle cx="130" cy="86" r="3.5" fill="#ff5fa8"/>`);break;}
-  case 'afro': b=`<ellipse cx="100" cy="64" rx="54" ry="50" fill="${c}" stroke="${st}" stroke-width="1.2"/>`;f=F('M64 80 C62 52 82 44 100 44 C118 44 138 52 136 80 C128 66 116 60 100 60 C84 60 72 66 64 80Z');break;
-  case 'curly': {let e='';[[64,70],[58,92],[64,114],[136,70],[142,92],[136,114],[78,44],[100,38],[122,44],[70,56],[130,56]].forEach(([x,y])=>e+=`<circle cx="${x}" cy="${y}" r="15" fill="${c}" stroke="${st}" stroke-width="1.2"/>`);b=e;f=F('M65 80 C62 50 82 42 100 42 C118 42 138 50 135 80 C128 66 116 58 100 58 C84 58 72 66 65 80Z',hl1);break;}
-  case 'mohawk': f=`<path d="M67 76 C66 54 82 46 100 46 C118 46 134 54 133 76 C128 62 116 56 100 56 C84 56 72 62 67 76Z" fill="${st}" opacity=".55"/>`+F('M91 58 L86 26 C93 18 107 18 114 26 L109 58Z');break;
+  case 'buzz':f=soft(uid,'M67 76 C65 52 82 43 100 43 C118 43 135 52 133 76 C128 62 116 55 100 55 C84 55 72 62 67 76Z',G,{shc,sh:.3,bw:4,rb:c,ol:.15});break;
+  case 'short':f=P(cap,sh1);break;
+  case 'sideswept':f=P('M64 86 C58 46 84 34 106 36 C128 38 140 56 136 86 C134 70 126 58 108 52 C94 60 76 62 64 86Z',sh1);break;
+  case 'spiky':f=P('M66 76 C62 66 60 58 60 50 C68 54 72 58 77 60 C78 50 80 42 80 34 C86 40 92 46 95 52 C98 44 102 36 106 30 C109 38 112 46 114 52 C120 46 126 42 130 36 C130 44 128 52 128 58 C134 56 138 54 142 50 C140 60 138 68 134 76 C130 64 118 58 100 58 C84 58 72 64 66 76Z',sh1);break;
+  case 'messy':f=P('M64 84 C56 52 74 36 98 34 C124 32 142 52 136 84 C137 72 130 64 122 60 C121 66 118 68 115 68 C112 62 110 58 107 56 C104 62 101 66 98 68 C94 62 92 58 89 56 C86 62 84 66 81 66 C78 62 76 60 74 58 C69 64 66 72 64 84Z',sh1);break;
+  case 'bob':b=P('M62 86 C56 46 80 32 100 32 C122 32 146 46 138 86 C140 100 142 114 140 124 C132 132 124 128 122 118 L78 118 C76 128 68 132 60 124 C58 114 60 100 62 86Z',strands);f=P('M64 80 C60 46 82 36 100 36 C120 36 140 46 136 80 C134 74 132 70 130 66 C116 72 84 72 70 66 C68 70 66 74 64 80Z',sh1);break;
+  case 'long':b=P('M62 82 C56 44 80 32 100 32 C122 32 146 44 138 82 C142 120 146 160 142 192 C132 200 122 194 120 182 L118 120 L82 120 L80 182 C78 194 68 200 58 192 C54 160 58 120 62 82Z',strands);f=P('M64 84 C60 48 80 36 100 36 C122 36 140 48 136 84 C132 66 122 56 102 52 C88 58 72 66 64 84Z',sh1);break;
+  case 'longwavy':b=P('M62 82 C54 44 80 32 100 32 C122 32 148 44 138 82 C150 110 130 130 142 150 C150 170 132 180 140 196 C128 204 120 192 120 176 L118 120 L82 120 C80 192 72 204 60 196 C68 180 50 170 58 150 C70 130 50 110 62 82Z',strands);f=P('M64 84 C60 48 80 36 100 36 C122 36 140 48 136 84 C132 66 122 56 102 52 C88 58 72 66 64 84Z',sh1);break;
+  case 'ponytail':b=P('M126 66 C152 62 164 92 156 114 C150 134 160 152 152 172 C140 152 130 142 134 120 C128 100 124 84 126 66Z',strands);f=P(pulled,sh1)+`<circle cx="130" cy="70" r="4" fill="#ff5fa8"/>`;break;
+  case 'pigtails':b=P('M68 72 C44 70 34 104 44 134 C54 146 66 132 68 116Z',strands)+P('M132 72 C156 70 166 104 156 134 C146 146 134 132 132 116Z',strands);f=P('M64 84 C60 48 80 36 100 36 C122 36 140 48 136 84 C132 66 122 56 102 52 C88 58 72 66 64 84Z',sh1)+`<circle cx="66" cy="76" r="4" fill="#ff5fa8"/><circle cx="134" cy="76" r="4" fill="#ff5fa8"/>`;break;
+  case 'bun':f=P(pulled,sh1)+soft(uid,elD(100,30,15,14),G,o(sheen('M92 26 C97 22 104 22 109 26')));break;
+  case 'braid':{let e='';for(let i=0;i<7;i++)e+=soft(uid,elD(132+(i%2?4:-2)+i*1.2,96+i*15,8,10),G,{shc,sh:.4,bw:4,ol:.2});b=e;f=P(pulled,sh1)+`<circle cx="130" cy="86" r="3.5" fill="#ff5fa8"/>`;break;}
+  case 'afro':b=soft(uid,elD(100,64,54,50),G,o(strands));f=P('M64 80 C62 52 82 44 100 44 C118 44 138 52 136 80 C128 66 116 60 100 60 C84 60 72 66 64 80Z');break;
+  case 'curly':{let e='';[[64,70],[58,92],[64,114],[136,70],[142,92],[136,114],[78,44],[100,38],[122,44],[70,56],[130,56]].forEach(([x,y])=>e+=soft(uid,elD(x,y,15,15),G,{shc,sh:.4,bw:5,ol:.2}));b=e;f=P('M65 80 C62 50 82 42 100 42 C118 42 138 50 135 80 C128 66 116 58 100 58 C84 58 72 66 65 80Z',sh1);break;}
+  case 'mohawk':f=`<path d="M67 76 C66 54 82 46 100 46 C118 46 134 54 133 76 C128 62 116 56 100 56 C84 56 72 62 67 76Z" fill="${shade(c,-.5)}" opacity=".5"/>`+P('M91 58 C86 46 84 34 88 26 C94 18 106 18 112 26 C116 34 114 46 109 58Z',sh1);break;
  }
  return {b,f};
 }
 </script>
 <script>
-/* ---------- body geometry + clothes ---------- */
-const OL='rgba(0,0,0,.28)';
+/* ---------- body geometry + clothes (soft shapes) ---------- */
 function geom(S){
  const g=S.gender;
  let sw={boy:44,girl:38,neutral:41}[g],ww={boy:37,girl:30,neutral:33}[g],hw={boy:38,girl:42,neutral:40}[g],aw=17;
@@ -261,240 +283,274 @@ function geom(S){
  return {cx:100,sw:sw+m[0],ww:ww+m[1],hw:hw+m[2],aw:aw+m[3]};
 }
 const hemW=(G,y)=>G.ww+(G.hw-G.ww)*Math.max(0,Math.min(1,(y-188)/34));
-function armPts(G,s){return {x1:G.cx+s*(G.sw-3),y1:142,x2:G.cx+s*(G.sw+7),y2:214};}
-function sleeve(G,s,frac,fill,extra,cuff){
- const a=armPts(G,s),ex=a.x1+(a.x2-a.x1)*frac,ey=a.y1+(a.y2-a.y1)*frac,w=G.aw+extra;
- let o=`<circle cx="${a.x1}" cy="${a.y1}" r="${w/2}" fill="${OL}"/><line x1="${a.x1}" y1="${a.y1}" x2="${ex}" y2="${ey}" stroke="${OL}" stroke-width="${w+2.4}"/><circle cx="${a.x1}" cy="${a.y1}" r="${w/2}" fill="${fill}"/><line x1="${a.x1}" y1="${a.y1}" x2="${ex}" y2="${ey}" stroke="${fill}" stroke-width="${w}"/>`;
- if(cuff){const t=(frac-.07),cx0=a.x1+(a.x2-a.x1)*t,cy0=a.y1+(a.y2-a.y1)*t;o+=`<line x1="${cx0}" y1="${cy0}" x2="${ex}" y2="${ey}" stroke="${cuff}" stroke-width="${w+1}"/>`;}
- return o;
+function armC(G,s,t){const x0=G.cx+s*(G.sw-3),P=[[x0,142],[x0+s*8,184],[x0+s*8,214]],a=(1-t)*(1-t),b=2*(1-t)*t,c=t*t;return [a*P[0][0]+b*P[1][0]+c*P[2][0],a*P[0][1]+b*P[1][1]+c*P[2][1]];}
+function armD(G,s,f0,f1,extra){
+ const N=14,L=[],R=[];
+ for(let i=0;i<=N;i++){const t=f0+(f1-f0)*i/N,[x,y]=armC(G,s,t),w=G.aw*(1-.36*t)+(extra||0);L.push([x-w/2,y]);R.push([x+w/2,y]);}
+ const f=p=>p[0].toFixed(1)+','+p[1].toFixed(1),e=L[N],r=R[N];
+ return 'M'+L.map(f).join(' L')+` Q${((e[0]+r[0])/2).toFixed(1)},${(e[1]+4).toFixed(1)} ${f(r)} L`+R.slice(0,N).reverse().map(f).join(' L')+'Z';
 }
-function torsoPath(G,hem,flare){
- const {cx,sw,ww}=G,hx=hemW(G,hem)+3+(flare||0);
- return `M${cx-sw-2},142 Q${cx-sw-2},131 ${cx-sw*.45},129 L${cx+sw*.45},129 Q${cx+sw+2},131 ${cx+sw+2},142 C${cx+sw},166 ${cx+ww+6},172 ${cx+ww+3},188 L${cx+hx},${hem} L${cx-hx},${hem} L${cx-ww-3},188 C${cx-ww-6},172 ${cx-sw},166 ${cx-sw-2},142Z`;
+function legD(G,s,yE,b,flare){
+ const {cx,hw}=G,yT=216,c=cx+s*hw*.5,ox=cx+s*hw,ob=c+s*b,ib=c-s*b,ix=cx+s*1.5,d=yE-yT;
+ return `M${ox},${yT} C${ox+s},${yT+d*.45} ${ob+s*(3+(flare||0))},${yT+d*.75} ${ob},${yE} Q${c},${yE+3} ${ib},${yE} C${ib-s},${yT+d*.75} ${ix+s*2},${yT+d*.5} ${ix},238 L${ix},${yT}Z`;
 }
-function legPoly(G,s,yEnd,b,topX){
- const {cx,hw}=G,c=cx+s*hw*.5;
- return `${cx+s*(topX||hw)},216 ${c+s*b},${yEnd} ${c-s*b},${yEnd} ${cx+s*1.5},236 ${cx+s*1.5},216`;
+function pantsD(G,yE,b,flare){
+ const {cx,ww,hw}=G,c=hw*.5,ox=hw+3,yT=224,d=yE-yT,f=flare||0;
+ return `M${cx-ww-2},188 C${cx-ww-3},204 ${cx-ox},210 ${cx-ox},${yT} C${cx-ox-1},${yT+d*.4} ${cx-c-b-2-f},${yT+d*.75} ${cx-c-b},${yE} Q${cx-c},${yE+3} ${cx-c+b},${yE} C${cx-c+b+1},${yT+d*.7} ${cx-2},${yT+d*.4} ${cx-1.5},238 Q${cx},232 ${cx+1.5},238 C${cx+2},${yT+d*.4} ${cx+c-b-1},${yT+d*.7} ${cx+c-b},${yE} Q${cx+c},${yE+3} ${cx+c+b},${yE} C${cx+c+b+2+f},${yT+d*.75} ${cx+ox+1},${yT+d*.4} ${cx+ox},${yT} C${cx+ox},210 ${cx+ww+3},204 ${cx+ww+2},188Z`;
 }
-function skinBody(S,G){
- const {cx,sw,ww,hw,aw}=G,sk=S.skin,sd=shade(sk,-.12);
- let o='';
- for(const s of[-1,1]) o+=`<polygon points="${legPoly(G,s,322,10.5,hw)}" fill="${sk}" stroke="${sd}" stroke-width="1" stroke-linejoin="round"/><ellipse cx="${cx+s*hw*.5}" cy="336" rx="12" ry="10" fill="${sk}" stroke="${sd}" stroke-width="1"/>`;
- return o;
+function skinFill(uid){return `url(#${uid}sg)`;}
+function skinBody(S,G,uid){
+ const sk=S.skin,o={shc:shade(sk,-.55),sh:.38,bw:6};let r='';
+ for(const s of[-1,1]){r+=soft(uid,legD(G,s,322,10.5),skinFill(uid),o)+soft(uid,elD(G.cx+s*G.hw*.5,336,12.5,9.5),skinFill(uid),{shc:o.shc,sh:.3,bw:5});}
+ return r;
 }
-function skinTorso(S,G){
- const {cx,sw,ww,hw,aw}=G,sk=S.skin,sd=shade(sk,-.12);
- let o=`<path d="M${cx-sw},140 Q${cx-sw},132 ${cx-sw*.5},130 L${cx+sw*.5},130 Q${cx+sw},132 ${cx+sw},140 C${cx+sw-2},165 ${cx+ww+3},170 ${cx+ww},188 C${cx+ww},204 ${cx+hw},212 ${cx+hw},230 L${cx-hw},230 C${cx-hw},212 ${cx-ww},204 ${cx-ww},188 C${cx-ww-3},170 ${cx-sw+2},165 ${cx-sw},140Z" fill="${sk}" stroke="${sd}" stroke-width="1"/>`;
- for(const s of[-1,1]){const a=armPts(G,s);o+=`<line x1="${a.x1}" y1="${a.y1}" x2="${a.x2}" y2="${a.y2}" stroke="${sd}" stroke-width="${aw+2}" stroke-linecap="round"/><line x1="${a.x1}" y1="${a.y1}" x2="${a.x2}" y2="${a.y2}" stroke="${sk}" stroke-width="${aw}" stroke-linecap="round"/><circle cx="${a.x2}" cy="${a.y2+3}" r="${aw*.55}" fill="${sk}" stroke="${sd}" stroke-width="1"/>`;}
- o+=`<rect x="${cx-11}" y="110" width="22" height="24" fill="${sk}"/><path d="M${cx-11},112 L${cx+11},112 L${cx+11},124 Q${cx},131 ${cx-11},124Z" fill="${shade(sk,-.16)}"/>`;
- return o;
+function skinTorso(S,G,uid,part){
+ const {cx,sw,ww,hw}=G,sk=S.skin,o={shc:shade(sk,-.55),sh:.4,bw:7};
+ const neck=soft(uid,`M${cx-10},106 L${cx+10},106 C${cx+10},120 ${cx+13},126 ${cx+18},131 L${cx-18},131 C${cx-13},126 ${cx-10},120 ${cx-10},106Z`,skinFill(uid),{shc:o.shc,sh:.3,bw:5,extra:`<ellipse cx="${cx}" cy="110" rx="15" ry="10" fill="${shade(sk,-.55)}" opacity=".45" filter="url(#${uid}b2)"/>`});
+ const torso=soft(uid,`M${cx-12},124 C${cx-20},131 ${cx-sw+8},131 ${cx-sw+1},143 C${cx-sw-1},158 ${cx-ww-4},170 ${cx-ww},187 C${cx-ww+1},204 ${cx-hw},210 ${cx-hw},228 Q${cx},238 ${cx+hw},228 C${cx+hw},210 ${cx+ww-1},204 ${cx+ww},187 C${cx+ww+4},170 ${cx+sw+1},158 ${cx+sw-1},143 C${cx+sw-8},131 ${cx+20},131 ${cx+12},124Z`,skinFill(uid),o);
+ let arms='';
+ if(part==='core')return neck+torso;
+ for(const s of[-1,1]){const [wx,wy]=armC(G,s,1);
+  arms+=soft(uid,armD(G,s,0,1,0),skinFill(uid),{shc:o.shc,sh:.38,bw:5});
+  arms+=soft(uid,elD(wx,wy+6,G.aw*.34+1.5,8.2),skinFill(uid),{shc:o.shc,sh:.3,bw:4})+soft(uid,elD(wx-s*4.4,wy+3,2.6,4.6),skinFill(uid),{shc:o.shc,sh:.25,bw:3,hl:false});}
+ return part==='arms'?arms:neck+torso+arms;
 }
-function shoeSVG(S,G,s){
- const cc=G.cx+s*G.hw*.5,sc=S.shoeColor,dk=shade(sc,-.32),sole='#f4f1ea';
+function shoeSVG(S,G,s,uid){
+ const cc=G.cx+s*G.hw*.5,sc=S.shoeColor,dk=shade(sc,-.35),sole='#f1ede6',o={shc:dk,sh:.4,bw:5};
  switch(S.shoes){
-  case 'sneakers':return `<rect x="${cc-16}" y="326" width="32" height="19" rx="9" fill="${sc}" stroke="${OL}"/><rect x="${cc-17}" y="341" width="34" height="5" rx="2.5" fill="${sole}" stroke="${OL}"/><path d="M${cc-5} 330 H${cc+5} M${cc-5} 333.5 H${cc+5}" stroke="${dk}" stroke-width="1.2"/>`;
-  case 'boots':return `<rect x="${cc-13}" y="298" width="26" height="46" rx="7" fill="${sc}" stroke="${OL}"/><rect x="${cc-16}" y="330" width="32" height="15" rx="7" fill="${sc}" stroke="${OL}"/><rect x="${cc-17}" y="342" width="34" height="5" rx="2" fill="#2b2b30"/><path d="M${cc-13} 306 H${cc+13}" stroke="${dk}" stroke-width="2"/>`;
-  case 'sandals':return `<path d="M${cc-11} 331 H${cc+11} M${cc-10} 337 H${cc+10} M${cc-9} 324 H${cc+9}" stroke="${sc}" stroke-width="3" stroke-linecap="round"/><rect x="${cc-15}" y="343" width="30" height="4" rx="2" fill="${dk}"/>`;
-  case 'heels':return `<path d="M${cc-10},324 L${cc+10},324 L${cc+11},338 C${cc+16},340 ${cc+16},346 ${cc+10},346 L${cc-8},346 L${cc-10},340Z" fill="${sc}" stroke="${OL}"/><path d="M${cc-10},342 L${cc-12},357 L${cc-8},357 L${cc-4},346Z" fill="${dk}"/>`;
-  case 'loafers':return `<path d="M${cc-15},334 Q${cc-15},326 ${cc-6},326 L${cc+8},326 Q${cc+17},330 ${cc+17},340 L${cc+17},345 L${cc-15},345Z" fill="${sc}" stroke="${OL}"/><rect x="${cc-4}" y="330" width="12" height="4" rx="1.5" fill="${shade(sc,.35)}"/><rect x="${cc-15}" y="343" width="32" height="3" fill="${dk}"/>`;
-  case 'flipflops':return `<ellipse cx="${cc}" cy="343" rx="15" ry="5" fill="${sc}" stroke="${OL}"/><path d="M${cc-1} 342 L${cc-8} 333 M${cc-1} 342 L${cc+8} 333" stroke="${dk}" stroke-width="3" stroke-linecap="round" fill="none"/>`;
+  case 'sneakers':return soft(uid,`M${cc-18},342 Q${cc-19},349 ${cc-12},349 L${cc+12},349 Q${cc+19},349 ${cc+19},342Z`,sole,{sh:.15,bw:3})+soft(uid,`M${cc-13},322 L${cc+13},322 C${cc+13},330 ${cc+19},333 ${cc+19},341 Q${cc+19},345 ${cc+12},345 L${cc-12},345 Q${cc-19},345 ${cc-18},341 C${cc-17},333 ${cc-13},330 ${cc-13},322Z`,sc,o)+`<path d="M${cc-5} 327 Q${cc} 325 ${cc+5} 327 M${cc-5} 331 Q${cc} 329 ${cc+5} 331" stroke="${dk}" stroke-opacity=".5" stroke-width="1.2" fill="none" stroke-linecap="round"/>`;
+  case 'boots':return soft(uid,`M${cc-13},298 L${cc+13},298 C${cc+14},314 ${cc+13},322 ${cc+14},327 C${cc+22},331 ${cc+22},346 ${cc+13},346 L${cc-13},346 C${cc-22},346 ${cc-20},331 ${cc-14},327 C${cc-13},322 ${cc-14},314 ${cc-13},298Z`,sc,o)+soft(uid,`M${cc-20},343 Q${cc-21},350 ${cc-13},350 L${cc+13},350 Q${cc+21},350 ${cc+21},343Z`,'#33302f',{sh:.1,bw:3})+`<path d="M${cc-13} 306 Q${cc} 310 ${cc+13} 306" stroke="${dk}" stroke-opacity=".6" stroke-width="2.2" fill="none"/>`;
+  case 'sandals':return soft(uid,`M${cc-15},343 Q${cc-16},349 ${cc-9},349 L${cc+9},349 Q${cc+16},349 ${cc+15},343Z`,dk,{sh:.1,bw:3})+`<g fill="none" stroke="${sc}" stroke-width="3" stroke-linecap="round"><path d="M${cc-11} 331 Q${cc} 328 ${cc+11} 331"/><path d="M${cc-10} 338 Q${cc} 335 ${cc+10} 338"/><path d="M${cc-9} 324 Q${cc} 321 ${cc+9} 324"/></g>`;
+  case 'heels':return soft(uid,`M${cc-11},323 L${cc+10},323 C${cc+11},332 ${cc+17},336 ${cc+16},343 Q${cc+14},347 ${cc+8},347 L${cc-6},347 C${cc-10},344 ${cc-11},340 ${cc-11},334Z`,sc,o)+soft(uid,`M${cc-10},343 L${cc-12},357 Q${cc-10},359 ${cc-8},357 L${cc-4},347Z`,dk,{sh:.1,bw:2});
+  case 'loafers':return soft(uid,`M${cc-15},335 C${cc-15},327 ${cc-8},325 ${cc-2},326 L${cc+7},327 C${cc+14},329 ${cc+19},334 ${cc+18},342 Q${cc+17},347 ${cc+11},347 L${cc-10},347 Q${cc-16},347 ${cc-16},342Z`,sc,o)+soft(uid,rrD(cc-4,330,12,5,2.5),shade(sc,.35),{sh:.1,bw:2});
+  case 'flipflops':return soft(uid,elD(cc,344,15.5,5.5),sc,{shc:dk,sh:.3,bw:3})+`<path d="M${cc-1} 343 L${cc-8} 334 M${cc-1} 343 L${cc+8} 334" stroke="${dk}" stroke-width="3" stroke-linecap="round" fill="none"/>`;
  }
  return '';
 }
-function bottomSVG(S,G,fill){
- const {cx,ww,hw}=G,t=S.bottom,base=S.botColor,wb=`<rect x="${cx-ww-3}" y="186" width="${2*ww+6}" height="7" rx="2" fill="${shade(base,-.2)}" stroke="${OL}"/>`;
- const pelvis=`<path d="M${cx-ww-3},188 L${cx+ww+3},188 C${cx+ww+3},206 ${cx+hw+3},212 ${cx+hw+3},224 L${cx-hw-3},224 C${cx-hw-3},212 ${cx-ww-3},206 ${cx-ww-3},188Z" fill="${fill}" stroke="${OL}" stroke-width="1.2"/>`;
- const P={jeans:[322,15],trousers:[322,14],cargo:[320,17],joggers:[316,14],leggings:[320,11.5],shorts:[262,19],bermuda:[288,17]};
+function bottomSVG(S,G,fill,uid){
+ const {cx,ww,hw}=G,t=S.bottom,base=S.botColor,dk=shade(base,-.5);
+ const wb=soft(uid,rrD(cx-ww-3,185,2*ww+6,9,4),shade(base,-.18),{shc:dk,sh:.3,bw:3});
+ const P={jeans:[322,15,0],trousers:[322,14,0],cargo:[320,17,1],joggers:[316,14,0],leggings:[320,11.5,0],shorts:[262,19,0],bermuda:[288,17,0]};
+ const fold=(x,y,x2,y2)=>`<path d="M${x} ${y} Q${(x+x2)/2+4} ${(y+y2)/2} ${x2} ${y2}" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="3" stroke-linecap="round" filter="url(#${uid}b1)"/>`;
  if(P[t]){
-  const [yE,b]=P[t];let o=pelvis;
-  for(const s of[-1,1]){o+=`<polygon points="${legPoly(G,s,yE,b,hw+3)}" fill="${fill}" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/>`;}
-  o+=`<path d="M${cx} 224 V238" stroke="${OL}" stroke-width="1"/>`;
+  const [yE,b,fl]=P[t];let ex='';
   for(const s of[-1,1]){const c=cx+s*hw*.5;
-   if(t==='jeans')o+=`<path d="M${cx+s*(ww-2)} 194 Q${cx+s*(ww-8)} 210 ${cx+s*8} 206" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="1.2" stroke-dasharray="3 2"/>`;
-   if(t==='trousers')o+=`<path d="M${c} 236 L${c} ${yE}" stroke="rgba(0,0,0,.2)" stroke-width="1.2"/>`;
-   if(t==='cargo')o+=`<rect x="${c+s*(b-6)-7}" y="248" width="14" height="17" rx="2" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="1.4"/><path d="M${c+s*(b-6)-7} 254 H${c+s*(b-6)+7}" stroke="rgba(0,0,0,.35)"/>`;
-   if(t==='joggers')o+=`<rect x="${c-b-1}" y="${yE-6}" width="${2*b+2}" height="7" rx="3" fill="${shade(base,-.22)}" stroke="${OL}"/>`;
-   if(t==='leggings')o+=`<path d="M${c-s*2} 240 L${c-s*2} 310" stroke="rgba(255,255,255,.18)" stroke-width="3" stroke-linecap="round"/>`;
+   if(t==='jeans')ex+=`<path d="M${cx+s*(ww-2)} 195 Q${cx+s*(ww-8)} 211 ${cx+s*7} 207" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.1" stroke-dasharray="3 2"/>`;
+   if(t==='trousers')ex+=`<path d="M${c} 240 L${c} ${yE-2}" stroke="#fff" stroke-opacity=".14" stroke-width="1.4"/>`;
+   if(t==='cargo')ex+=`<path d="${rrD(c+s*(b-6)-7,248,14,17,3)}" fill="none" stroke="${OL}" stroke-opacity=".3" stroke-width="1.3"/>`;
+   if(t==='joggers')ex+=`<path d="M${c-b-1} ${yE-5} Q${c} ${yE-1} ${c+b+1} ${yE-5} L${c+b+1} ${yE+4} L${c-b-1} ${yE+4}Z" fill="${shade(base,-.25)}" opacity=".85"/>`;
+   if(t==='leggings')ex+=`<path d="M${c-s*2} 244 L${c-s*2} 306" stroke="#fff" stroke-opacity=".2" stroke-width="3" stroke-linecap="round" filter="url(#${uid}b1)"/>`;
   }
-  return o+wb;
+  ex+=`<path d="M${cx} 196 V240" stroke="${OL}" stroke-opacity=".18" stroke-width="1"/>`;
+  return soft(uid,pantsD(G,yE,b,fl),fill,{shc:dk,sh:.34,bw:7,extra:ex})+wb;
  }
- const K={mini:[252,16,0],pleated:[266,18,1],midi:[292,12,0],long:[322,14,0]}[t];
- const [yE,fl,pl]=K;const ex=hw+fl;
- let o=`<path d="M${cx-ww-3},188 L${cx+ww+3},188 L${cx+ex},${yE} Q${cx},${yE+8} ${cx-ex},${yE}Z" fill="${fill}" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/>`;
- if(pl||t==='long'||t==='midi'){for(let i=-4;i<=4;i++){const t0=i/4.6;o+=`<path d="M${cx+t0*(ww+3)} 196 L${cx+t0*ex} ${yE+4}" stroke="rgba(0,0,0,.16)" stroke-width="1"/>`;}}
- return o+wb;
+ const K={mini:[252,16],pleated:[268,18],midi:[292,12],long:[322,14]}[t],[yE,fl]=K,ex2=hw+fl;
+ let hem;
+ if(t==='pleated'){hem='';for(let i=0;i<6;i++){const x1=cx+ex2-(2*ex2)*i/6,x2=cx+ex2-(2*ex2)*(i+1)/6;hem+=` Q${(x1+x2)/2},${yE+(i%2?-3:9)} ${x2},${yE}`;}}
+ else hem=` Q${cx},${yE+9} ${cx-ex2},${yE}`;
+ const d=`M${cx-ww-2},188 C${cx-ww-4},202 ${cx-ex2+5},${(188+yE)/2} ${cx-ex2},${yE}`.replace('M','M');
+ // build right-to-left hem then back up: start left waist, go down left, hem to right, up right
+ let hemLR='';
+ if(t==='pleated'){for(let i=0;i<6;i++){const x1=cx-ex2+(2*ex2)*i/6,x2=cx-ex2+(2*ex2)*(i+1)/6;hemLR+=` Q${(x1+x2)/2},${yE+(i%2?-3:9)} ${x2},${yE}`;}}
+ else hemLR=` Q${cx},${yE+10} ${cx+ex2},${yE}`;
+ const dd=`M${cx-ww-2},188 C${cx-ww-4},202 ${cx-ex2+5},${(188+yE)/2} ${cx-ex2},${yE}${hemLR} C${cx+ex2-5},${(188+yE)/2} ${cx+ww+4},202 ${cx+ww+2},188Z`;
+ let folds='';for(let i=-3;i<=3;i++){const t0=i/3.4;folds+=`<path d="M${cx+t0*(ww+2)} 196 Q${cx+t0*(ww+ex2)/2+i} ${(196+yE)/2} ${cx+t0*ex2} ${yE}" fill="none" stroke="${OL}" stroke-opacity="${t==='mini'?.07:.13}" stroke-width="${t==='pleated'?2.2:3}" filter="url(#${uid}b1)"/>`;}
+ return soft(uid,dd,fill,{shc:dk,sh:.3,bw:7,extra:folds})+wb;
 }
-function topSVG(S,G,fill){
- const {cx,sw,ww,hw}=G,t=S.top,sk=S.skin,tc=S.topColor,cuff=shade(tc,-.2),lt=shade(tc,.4),sd=sk;
- const body=(hem,fl)=>`<path d="${torsoPath(G,hem,fl)}" fill="${fill}" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/>`;
- const hole=`<path d="M${cx-14},129 Q${cx},150 ${cx+14},129Z" fill="${sd}"/>`;
- const vhole=`<path d="M${cx-9},129 L${cx+9},129 L${cx},143Z" fill="${sd}"/>`;
- const collar=`<path d="M${cx-13},127 L${cx-1.5},129 L${cx-6},144Z" fill="${lt}" stroke="${OL}"/><path d="M${cx+13},127 L${cx+1.5},129 L${cx+6},144Z" fill="${lt}" stroke="${OL}"/>`;
- const buttons=(y2)=>`<path d="M${cx} 134 V${y2}" stroke="${OL}"/>`+[148,160,172,184,196].filter(y=>y<y2).map(y=>`<circle cx="${cx}" cy="${y}" r="1.5" fill="rgba(0,0,0,.4)"/>`).join('');
- const arms=(f,ex,c)=>sleeve(G,-1,f,fill,ex,c)+sleeve(G,1,f,fill,ex,c);
+function topSVG(S,G,fill,uid){
+ const {cx,sw,ww,hw}=G,t=S.top,sk=S.skin,tc=S.topColor,dk=shade(tc,-.5),cuffC=shade(tc,-.22),lt=shade(tc,.4);
+ const o={shc:dk,sh:.32,bw:7};
+ const garm=(hem,fl,ex)=>{const hx=hemW(G,hem)+3+(fl||0);
+  const d=`M${cx-13},123 C${cx-21},129 ${cx-sw+7},129 ${cx-sw-2},143 C${cx-sw-3},158 ${cx-ww-6},170 ${cx-ww-3},187 C${cx-ww-3},196 ${cx-hx-1},200 ${cx-hx},${hem} Q${cx},${hem+8} ${cx+hx},${hem} C${cx+hx+1},200 ${cx+ww+3},196 ${cx+ww+3},187 C${cx+ww+6},170 ${cx+sw+3},158 ${cx+sw+2},143 C${cx+sw-7},129 ${cx+21},129 ${cx+13},123Z`;
+  const folds=`<path d="M${cx-sw+4} 150 Q${cx-ww+8} 172 ${cx-ww+6} 198" fill="none" stroke="${OL}" stroke-opacity=".18" stroke-width="6" filter="url(#${uid}b2)"/><path d="M${cx+sw-4} 150 Q${cx+ww-8} 172 ${cx+ww-6} 198" fill="none" stroke="${OL}" stroke-opacity=".18" stroke-width="6" filter="url(#${uid}b2)"/><path d="M${cx-12} ${hem-14} Q${cx} ${hem-8} ${cx+14} ${hem-16}" fill="none" stroke="${OL}" stroke-opacity=".14" stroke-width="5" filter="url(#${uid}b2)"/>`;
+  return soft(uid,d,fill,Object.assign({},o,{extra:folds+(ex||'')}));};
+ const hole=`<path d="M${cx-14},124 Q${cx},151 ${cx+14},124Z" fill="${skinFill(uid)}"/>`;
+ const vhole=`<path d="M${cx-9},124 L${cx+9},124 L${cx},143Z" fill="${skinFill(uid)}" stroke="${shade(sk,-.3)}" stroke-opacity=".3" stroke-linejoin="round"/>`;
+ const collar=soft(uid,`M${cx-13},122 Q${cx-6},124 ${cx-1.5},126 Q${cx-3},136 ${cx-6},144Z`,lt,{shc:dk,sh:.2,bw:3,rb:lt})+soft(uid,`M${cx+13},122 Q${cx+6},124 ${cx+1.5},126 Q${cx+3},136 ${cx+6},144Z`,lt,{shc:dk,sh:.2,bw:3,rb:lt});
+ const buttons=(y2)=>`<path d="M${cx} 138 V${y2}" stroke="${OL}" stroke-opacity=".25"/>`+[150,162,174,186,198].filter(y=>y<y2).map(y=>`<circle cx="${cx}" cy="${y}" r="1.6" fill="${OL}" fill-opacity=".4"/>`).join('');
+ const sl=(f,ex,cuff)=>[-1,1].map(s=>soft(uid,armD(G,s,0,f,ex),fill,{shc:dk,sh:.34,bw:5})+(cuff?soft(uid,armD(G,s,f-.1,f,ex+1),cuffC,{shc:dk,sh:.3,bw:3}):'')).join('');
  switch(t){
-  case 'tshirt':return arms(.4,5)+body(206)+hole;
-  case 'polo':return arms(.4,5)+body(206)+vhole+collar+buttons(166);
-  case 'longsleeve':return arms(.98,3,cuff)+body(207)+vhole+collar+buttons(204);
-  case 'blouse':return arms(.42,12,lt)+body(208,2)+hole+`<path d="M${cx},136 L${cx-12},129 L${cx-12},143Z M${cx},136 L${cx+12},129 L${cx+12},143Z" fill="${lt}" stroke="${OL}"/><circle cx="${cx}" cy="136" r="2.6" fill="${shade(tc,-.25)}"/>`+buttons(204).replace(/<circle cx="\d+" cy="1[34]\d" r="1.5"[^>]*>/g,'');
-  case 'tank':{const hx=hemW(G,204)+3;return `<path d="M${cx-sw+9},150 L${cx-17},129 L${cx-8},129 Q${cx},150 ${cx+8},129 L${cx+17},129 L${cx+sw-9},150 C${cx+ww+8},162 ${cx+ww+3},176 ${cx+ww+3},188 L${cx+hx},204 L${cx-hx},204 L${cx-ww-3},188 C${cx-ww-3},176 ${cx-ww-8},162 ${cx-sw+9},150Z" fill="${fill}" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/>`;}
-  case 'crop':return arms(.4,5)+`<path d="${torsoPath(G,170,0)}" fill="${fill}" stroke="${OL}" stroke-width="1.2"/>`+hole;
-  case 'hoodie':return arms(.98,5,cuff)+body(212,2)+`<rect x="${cx-ww-5}" y="206" width="${2*ww+10}" height="6" rx="2" fill="${cuff}"/><path d="M${cx-20},186 L${cx+20},186 L${cx+24},204 L${cx-24},204Z" fill="${shade(tc,-.08)}" stroke="${OL}"/>`+`<path d="M${cx-30},128 C${cx-38},152 ${cx+38},152 ${cx+30},128 C${cx+22},118 ${cx-22},118 ${cx-30},128Z" fill="${fill}" stroke="${OL}" stroke-width="1.2"/><path d="M${cx-14},128 Q${cx},148 ${cx+14},128Z" fill="${shade(sk,-.1)}"/><path d="M${cx-7},140 L${cx-8},162 M${cx+7},140 L${cx+8},162" stroke="#fafafa" stroke-width="2" stroke-linecap="round"/>`;
-  case 'sweater':return arms(.98,6,cuff)+body(210,1)+`<rect x="${cx-ww-4}" y="203" width="${2*ww+8}" height="7" rx="2" fill="${cuff}"/>`+`<rect x="${cx-14}" y="117" width="28" height="19" rx="8" fill="${fill}" stroke="${OL}" stroke-width="1.2"/><path d="M${cx-9} 120 V134 M${cx-3} 120 V134 M${cx+3} 120 V134 M${cx+9} 120 V134" stroke="rgba(0,0,0,.18)"/>`;
-  case 'jacket':return arms(.98,6,cuff)+body(212,1)+`<path d="M${cx-16},129 Q${cx},152 ${cx+16},129 L${cx+11},210 L${cx-11},210Z" fill="#f4f1ea" stroke="${OL}"/><path d="M${cx-16},129 L${cx-3},160 L${cx-27},148Z M${cx+16},129 L${cx+3},160 L${cx+27},148Z" fill="${shade(tc,-.12)}" stroke="${OL}"/><path d="M${cx-11} 210 L${cx-3} 160 M${cx+11} 210 L${cx+3} 160" stroke="${OL}" stroke-width="1.4"/><path d="M${cx-22},198 H${cx-9} M${cx+9},198 H${cx+22}" stroke="${OL}" stroke-width="2"/>`;
-  case 'dress':{const ex=hw+19;return arms(.36,5)+`<path d="M${cx-sw+2},140 Q${cx-sw+2},131 ${cx-sw*.45},129 L${cx+sw*.45},129 Q${cx+sw-2},131 ${cx+sw-2},140 C${cx+sw-4},166 ${cx+ww+6},172 ${cx+ww+3},190 L${cx+ex},286 Q${cx},296 ${cx-ex},286 L${cx-ww-3},190 C${cx-ww-6},172 ${cx-sw+4},166 ${cx-sw+2},140Z" fill="${fill}" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/>`+hole+`<path d="M${cx-ww-3} 191 Q${cx} 197 ${cx+ww+3} 191" stroke="${shade(tc,-.25)}" stroke-width="3" fill="none"/>`;}
+  case 'tshirt':return sl(.42,5)+garm(206)+hole;
+  case 'polo':return sl(.42,5)+garm(206)+vhole+collar+buttons(168);
+  case 'longsleeve':return sl(.98,3,1)+garm(207)+vhole+collar+buttons(204);
+  case 'blouse':return sl(.46,12,1)+garm(208,2)+hole+soft(uid,`M${cx},136 Q${cx-6},126 ${cx-13},128 Q${cx-14},137 ${cx-8},143Z`,lt,{sh:.2,bw:3,rb:lt})+soft(uid,`M${cx},136 Q${cx+6},126 ${cx+13},128 Q${cx+14},137 ${cx+8},143Z`,lt,{sh:.2,bw:3,rb:lt})+`<circle cx="${cx}" cy="136" r="2.8" fill="${shade(tc,-.25)}"/>`;
+  case 'tank':{const hx=hemW(G,204)+3;return soft(uid,`M${cx-sw+9},152 C${cx-sw+14},144 ${cx-20},134 ${cx-16},123 L${cx-8},123 Q${cx},150 ${cx+8},123 L${cx+16},123 C${cx+20},134 ${cx+sw-14},144 ${cx+sw-9},152 C${cx+ww+8},164 ${cx+ww+3},176 ${cx+ww+3},188 C${cx+ww+3},196 ${cx+hx},200 ${cx+hx},204 Q${cx},212 ${cx-hx},204 C${cx-hx},200 ${cx-ww-3},196 ${cx-ww-3},188 C${cx-ww-3},176 ${cx-ww-8},164 ${cx-sw+9},152Z`,fill,{shc:dk,sh:.32,bw:6});}
+  case 'crop':return sl(.42,5)+garm(170)+hole;
+  case 'hoodie':return sl(.98,5,1)+garm(212,2,`<path d="${rrD(cx-22,186,44,18,7)}" fill="${shade(tc,-.1)}" fill-opacity=".6" stroke="${OL}" stroke-opacity=".25"/>`)+soft(uid,`M${cx-30},127 C${cx-38},152 ${cx+38},152 ${cx+30},127 C${cx+22},116 ${cx-22},116 ${cx-30},127Z`,fill,{shc:dk,sh:.38,bw:6})+`<path d="M${cx-14},127 Q${cx},149 ${cx+14},127Z" fill="${skinFill(uid)}"/><path d="M${cx-7},141 Q${cx-9},152 ${cx-8},163 M${cx+7},141 Q${cx+9},152 ${cx+8},163" stroke="#fafafa" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+  case 'sweater':return sl(.98,6,1)+garm(210,1,`<path d="M${cx-60} 203 H${cx+60}" stroke="${OL}" stroke-opacity=".0"/>`)+soft(uid,`M${cx-ww-4},203 Q${cx},212 ${cx+ww+4},203 L${cx+ww+4},210 Q${cx},218 ${cx-ww-4},210Z`,cuffC,{sh:.2,bw:3})+soft(uid,rrD(cx-14,115,28,21,9),fill,{shc:dk,sh:.35,bw:5,extra:`<path d="M${cx-9} 118 V134 M${cx-3} 118 V134 M${cx+3} 118 V134 M${cx+9} 118 V134" stroke="${OL}" stroke-opacity=".16"/>`});
+  case 'jacket':return sl(.98,6,1)+garm(212,1)+`<path d="M${cx-16},124 Q${cx},152 ${cx+16},124 L${cx+11},209 Q${cx},213 ${cx-11},209Z" fill="#f4f1ea" stroke="${OL}" stroke-opacity=".2"/>`+soft(uid,`M${cx-16},124 L${cx-3},160 L${cx-27},146Z`,shade(tc,-.1),{shc:dk,sh:.3,bw:3,rb:shade(tc,-.1)})+soft(uid,`M${cx+16},124 L${cx+3},160 L${cx+27},146Z`,shade(tc,-.1),{shc:dk,sh:.3,bw:3,rb:shade(tc,-.1)})+`<path d="M${cx-11} 209 L${cx-3} 160 M${cx+11} 209 L${cx+3} 160" stroke="${OL}" stroke-opacity=".3" stroke-width="1.3"/>`;
+  case 'dress':{const ex=hw+19;return sl(.38,5)+soft(uid,`M${cx-sw+2},143 C${cx-sw+2},131 ${cx-18},129 ${cx-13},123 L${cx+13},123 C${cx+18},129 ${cx+sw-2},131 ${cx+sw-2},143 C${cx+sw-4},166 ${cx+ww+6},174 ${cx+ww+3},190 C${cx+ww+10},230 ${cx+ex},262 ${cx+ex},286 Q${cx},298 ${cx-ex},286 C${cx-ex},262 ${cx-ww-10},230 ${cx-ww-3},190 C${cx-ww-6},174 ${cx-sw+4},166 ${cx-sw+2},143Z`,fill,{shc:dk,sh:.3,bw:8,extra:`<path d="M${cx-ww-3} 191 Q${cx} 198 ${cx+ww+3} 191" stroke="${dk}" stroke-opacity=".5" stroke-width="3" fill="none" filter="url(#${uid}b1)"/><path d="M${cx-20} 214 Q${cx-26} 250 ${cx-34} 284 M${cx+20} 214 Q${cx+26} 250 ${cx+34} 284 M${cx} 214 Q${cx} 250 ${cx} 290" fill="none" stroke="${OL}" stroke-opacity=".12" stroke-width="4" filter="url(#${uid}b2)"/>`})+hole;}
  }
  return '';
 }
 </script>
 <script>
-/* ---------- face ---------- */
+/* ---------- face (soft) ---------- */
 function eyeSVG(S,side,uid){
- const x=100+side*13.5,y=84,ec=S.eyeColor,dk='#22171a',girl=S.gender==='girl';
- const iris=(r,cy=0)=>`<circle cx="0" cy="${cy}" r="${r}" fill="${ec}"/><circle cx="0" cy="${cy}" r="${r*.5}" fill="#111"/><circle cx="${-r*.35}" cy="${cy-r*.4}" r="${Math.max(.9,r*.28)}" fill="#fff"/>`;
+ const x=100+side*13.5,y=84,ec=S.eyeColor,dk='#2a1a1d',girl=S.gender==='girl',sk=S.skin;
+ const iid=`${uid}ir${side>0?1:0}`;
+ const gr=`<radialGradient id="${iid}" cx=".45" cy=".4" r=".65"><stop offset="0" stop-color="${shade(ec,.3)}"/><stop offset=".6" stop-color="${ec}"/><stop offset="1" stop-color="${shade(ec,-.45)}"/></radialGradient>`;
+ const iris=(r,cy=0)=>`<circle cx="0" cy="${cy}" r="${r}" fill="url(#${iid})"/><circle cx="0" cy="${cy}" r="${r*.48}" fill="#161012"/><circle cx="${-r*.34}" cy="${cy-r*.4}" r="${Math.max(.9,r*.27)}" fill="#fff" opacity=".95"/><circle cx="${r*.3}" cy="${cy+r*.35}" r="${Math.max(.5,r*.12)}" fill="#fff" opacity=".6"/>`;
  const alm='M-7 0 Q0 -6.5 7 0 Q0 5.5 -7 0Z',nar='M-7 0 Q0 -4 7 0 Q0 3.4 -7 0Z';
- const lash=(w)=>`<path d="M-7.6 .6 Q0 -7.4 7.6 .6" fill="none" stroke="${dk}" stroke-width="${w}" stroke-linecap="round"/>`;
+ const lash=(w)=>`<path d="M-7.6 .6 Q0 -7.6 7.6 .6" fill="none" stroke="${dk}" stroke-width="${w}" stroke-linecap="round"/>`;
+ const crease=`<path d="M-7 -2.4 Q0 -9.4 7 -2.4" fill="none" stroke="${shade(sk,-.4)}" stroke-opacity=".5" stroke-width="1.3" stroke-linecap="round" filter="url(#${uid}b1)"/>`;
+ const lid=`<path d="M-8 -1 Q0 -8 8 -1" fill="none" stroke="${shade(sk,-.5)}" stroke-opacity=".28" stroke-width="3.4" stroke-linecap="round" filter="url(#${uid}b2)"/>`;
  let t=S.eyes;if(t==='wink'&&side<0)t='almond';
  let g='';
- const clip=(d,i)=>`<clipPath id="${uid}ec${side>0?1:0}"><path d="${d}"/></clipPath><g clip-path="url(#${uid}ec${side>0?1:0})"><path d="${d}" fill="#fff"/>${i}</g>`;
- if(t==='round')g=`<ellipse rx="6.3" ry="6.1" fill="#fff" stroke="${dk}" stroke-width=".8"/>${iris(4)}${lash(girl?2:1.2)}`;
- else if(t==='almond')g=clip(alm,iris(3.8))+lash(girl?2:1.4);
- else if(t==='big')g=`<ellipse rx="7.6" ry="8" fill="#fff" stroke="${dk}" stroke-width=".8"/>${iris(5.6)}<circle cx="2.4" cy="2.6" r="1.2" fill="#fff"/>${lash(2)}`;
- else if(t==='sleepy')g=clip(alm,iris(3.8))+`<path d="M-8 -1 Q0 -8.4 8 -1 L8 1.2 L-8 1.2Z" fill="${shade(S.skin,-.1)}"/><path d="M-8 1.2 H8" stroke="${dk}" stroke-width="1.6" stroke-linecap="round"/>`;
+ const clip=(d,i)=>`<clipPath id="${uid}ec${side>0?1:0}"><path d="${d}"/></clipPath><path d="${d}" fill="#fbf7f4"/><g clip-path="url(#${uid}ec${side>0?1:0})">${i}<path d="${d}" fill="none" stroke="${shade(sk,-.5)}" stroke-opacity=".35" stroke-width="4" filter="url(#${uid}b1)"/></g>`;
+ if(t==='round')g=`<ellipse rx="6.3" ry="6.1" fill="#fbf7f4"/>${iris(4)}<ellipse rx="6.3" ry="6.1" fill="none" stroke="${shade(sk,-.5)}" stroke-opacity=".3" stroke-width="2.4" filter="url(#${uid}b1)"/>${lash(girl?1.9:1.3)}${crease}`;
+ else if(t==='almond')g=clip(alm,iris(3.8))+lash(girl?1.9:1.4)+crease;
+ else if(t==='big')g=`<ellipse rx="7.6" ry="8" fill="#fbf7f4"/>${iris(5.6)}<circle cx="2.4" cy="2.6" r="1.2" fill="#fff" opacity=".8"/><ellipse rx="7.6" ry="8" fill="none" stroke="${shade(sk,-.5)}" stroke-opacity=".3" stroke-width="2.4" filter="url(#${uid}b1)"/>${lash(2)}${crease}`;
+ else if(t==='sleepy')g=clip(alm,iris(3.8))+`<path d="M-8 -1 Q0 -8.4 8 -1 L8 1.2 L-8 1.2Z" fill="${shade(sk,-.1)}"/><path d="M-8 1.2 Q0 2.2 8 1.2" stroke="${dk}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
  else if(t==='narrow')g=clip(nar,iris(2.8))+lash(1.6);
- else if(t==='cat')g=clip(alm,iris(3.8))+lash(2)+`<path d="M-7.4 .2 L-11 -3.6" stroke="${dk}" stroke-width="1.8" stroke-linecap="round"/>`;
- else g=`<path d="M-6.5 1.6 Q0 -6 6.5 1.6" stroke="${dk}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
- return `<g transform="translate(${x} ${y})${side>0?' scale(-1 1)':''}">${g}</g>`;
+ else if(t==='cat')g=clip(alm,iris(3.8))+lash(1.9)+`<path d="M-7.4 .2 Q-9.6 -1.6 -11 -3.6" stroke="${dk}" stroke-width="1.7" fill="none" stroke-linecap="round"/>`+crease;
+ else g=`<path d="M-6.5 1.6 Q0 -6 6.5 1.6" stroke="${dk}" stroke-width="2.3" fill="none" stroke-linecap="round"/>`;
+ return `<defs>${gr}</defs><g transform="translate(${x} ${y})${side>0?' scale(-1 1)':''}">${lid}${g}</g>`;
 }
-function browSVG(S,side){
- const c=S.hair==='bald'?shade(S.skin,-.55):shade(S.hairColor,-.1);
- const D={straight:['M-8 1 L8 -1',2.6],arched:['M-8 2 Q0 -6 8 1.4',2.6],thick:['M-8 2 Q0 -6 8 1.4',4.8],thin:['M-8 2 Q0 -6 8 1.4',1.6],slanted:['M-8 -3 L8 2',2.8],soft:['M-8 1.5 Q0 -3.5 8 1.5',3]}[S.brows]||['M-8 1 L8 -1',2.6];
- return `<g transform="translate(${100+side*13.5} 71)${side>0?' scale(-1 1)':''}"><path d="${D[0]}" stroke="${c}" stroke-width="${D[1]}" fill="none" stroke-linecap="round"/></g>`;
+function browSVG(S,side,uid){
+ const c=S.hair==='bald'?shade(S.skin,-.55):shade(S.hairColor,-.05);
+ const D={straight:['M-8 1 Q0 -.5 8 -1',2.6],arched:['M-8 2 Q0 -6 8 1.4',2.6],thick:['M-8 2 Q0 -6 8 1.4',4.6],thin:['M-8 2 Q0 -6 8 1.4',1.5],slanted:['M-8 -3 Q0 -2 8 2',2.8],soft:['M-8 1.5 Q0 -3.5 8 1.5',3]}[S.brows]||['M-8 1 L8 -1',2.6];
+ return `<g transform="translate(${100+side*13.5} 71)${side>0?' scale(-1 1)':''}"><path d="${D[0]}" stroke="${c}" stroke-opacity=".92" stroke-width="${D[1]}" fill="none" stroke-linecap="round" filter="url(#${uid}b05)"/></g>`;
 }
-function noseSVG(S){
- const c=shade(S.skin,-.3),f=shade(S.skin,-.1);
+function noseSVG(S,uid){
+ const c=shade(S.skin,-.38);
+ const shadow=`<ellipse cx="100" cy="100" rx="6" ry="2.6" fill="${shade(S.skin,-.5)}" opacity=".22" filter="url(#${uid}b2)"/><path d="M100 84 Q100.8 92 100 96" stroke="#fff" stroke-opacity=".18" stroke-width="3" stroke-linecap="round" fill="none" filter="url(#${uid}b1)"/>`;
+ const st=`stroke="${c}" stroke-opacity=".75" stroke-linecap="round" stroke-linejoin="round" fill="none"`;
  switch(S.nose){
-  case 'small':return `<path d="M97.5 98 Q100 100.5 102.5 98" stroke="${c}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
-  case 'button':return `<ellipse cx="100" cy="97.5" rx="3.4" ry="2.6" fill="${f}" stroke="${c}" stroke-width="1"/><circle cx="98.6" cy="98" r=".8" fill="${c}"/><circle cx="101.4" cy="98" r=".8" fill="${c}"/>`;
-  case 'pointed':return `<path d="M101 89 Q99 96 96 98.5 Q100 101.5 104 98.5" stroke="${c}" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
-  case 'wide':return `<path d="M93.5 98 Q100 103 106.5 98" stroke="${c}" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="96.5" cy="98.5" r="1" fill="${c}"/><circle cx="103.5" cy="98.5" r="1" fill="${c}"/>`;
-  case 'long':return `<path d="M100.5 84 Q103 96 105 100 Q100 103.5 95 100" stroke="${c}" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
-  default:return `<circle cx="98.6" cy="98" r="1.1" fill="${c}"/><circle cx="101.4" cy="98" r="1.1" fill="${c}"/>`;
+  case 'small':return shadow+`<path d="M97.5 98 Q100 100.5 102.5 98" ${st} stroke-width="1.4"/>`;
+  case 'button':return shadow+`<ellipse cx="100" cy="97.5" rx="3.4" ry="2.6" fill="${shade(S.skin,-.06)}" stroke="${c}" stroke-opacity=".45"/><circle cx="98.6" cy="98.2" r=".8" fill="${c}" opacity=".7"/><circle cx="101.4" cy="98.2" r=".8" fill="${c}" opacity=".7"/>`;
+  case 'pointed':return shadow+`<path d="M101 89 Q99.5 96 96.5 98.5 Q100 101 103.5 98.5" ${st} stroke-width="1.3"/>`;
+  case 'wide':return shadow+`<path d="M93.5 98 Q100 102.5 106.5 98" ${st} stroke-width="1.4"/><circle cx="96.5" cy="98.5" r="1" fill="${c}" opacity=".7"/><circle cx="103.5" cy="98.5" r="1" fill="${c}" opacity=".7"/>`;
+  case 'long':return shadow+`<path d="M100.5 84 Q102.5 96 104.5 99.5 Q100 102.5 95.5 99.5" ${st} stroke-width="1.3"/>`;
+  default:return shadow+`<circle cx="98.6" cy="98" r="1.1" fill="${c}" opacity=".7"/><circle cx="101.4" cy="98" r="1.1" fill="${c}" opacity=".7"/>`;
  }
 }
-function mouthSVG(S){
- const c=S.lipColor,dk=shade(c,-.35);
+function mouthSVG(S,uid){
+ const c=S.lipColor,dk=shade(c,-.4),gid=uid+'lg';
+ const gr=`<linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${shade(c,.18)}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${shade(c,-.14)}"/></linearGradient>`;
+ const gl=(x,y,rx)=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry=".9" fill="#fff" opacity=".4"/>`;
+ let m='';
  switch(S.lips){
-  case 'smile':return `<path d="M90 106 Q100 118 110 106 Q100 110 90 106Z" fill="${c}" stroke="${dk}" stroke-width="1" stroke-linejoin="round"/>`;
-  case 'grin':return `<path d="M89 105 Q100 122 111 105Z" fill="#7a1f2b" stroke="${dk}" stroke-width="1"/><path d="M91.5 106 Q100 112 108.5 106 L107 109 Q100 113 93 109Z" fill="#fff"/>`;
-  case 'neutral':return `<path d="M92 108.5 H108" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`;
-  case 'full':return `<path d="M89 108 Q95 102.5 100 105 Q105 102.5 111 108 Q100 116 89 108Z" fill="${c}" stroke="${dk}" stroke-width="1" stroke-linejoin="round"/><path d="M90 108 Q100 110 110 108" stroke="${dk}" stroke-width=".9" fill="none"/>`;
-  case 'small':return `<path d="M95 108 Q100 112.5 105 108 Q100 109.5 95 108Z" fill="${c}" stroke="${dk}" stroke-width="1.2" stroke-linejoin="round"/>`;
-  default:return `<path d="M92 109.5 Q100 111.5 109 105.5" stroke="${c}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+  case 'smile':m=`<path d="M90 106 Q100 118 110 106 Q100 110 90 106Z" fill="url(#${gid})" stroke="${dk}" stroke-opacity=".45" stroke-linejoin="round"/>`+gl(100,111.5,3.2);break;
+  case 'grin':m=`<path d="M89 105 Q100 122 111 105Q100 108 89 105Z" fill="#7a1f2b" stroke="${dk}" stroke-opacity=".5"/><path d="M91.5 106 Q100 111 108.5 106 L107.5 108.5 Q100 112.5 92.5 108.5Z" fill="#fff"/>`;break;
+  case 'neutral':m=`<path d="M92 108.5 Q100 109.8 108 108.5" stroke="${c}" stroke-width="3.2" stroke-linecap="round" fill="none"/>`;break;
+  case 'full':m=`<path d="M89 108 Q95 102.5 100 105 Q105 102.5 111 108 Q100 116 89 108Z" fill="url(#${gid})" stroke="${dk}" stroke-opacity=".45" stroke-linejoin="round"/><path d="M90 108 Q100 110 110 108" stroke="${dk}" stroke-opacity=".5" stroke-width=".9" fill="none"/>`+gl(100,111,3.6);break;
+  case 'small':m=`<path d="M95 108 Q100 112.5 105 108 Q100 109.5 95 108Z" fill="url(#${gid})" stroke="${dk}" stroke-opacity=".5" stroke-linejoin="round"/>`;break;
+  default:m=`<path d="M92 109.5 Q100 111.5 109 105.5" stroke="${c}" stroke-width="3.2" fill="none" stroke-linecap="round"/>`;
  }
+ return `<defs>${gr}</defs>`+m;
 }
-function cheeksSVG(S){
+function cheeksSVG(S,uid){
  const c=shade(S.skin,-.4);
- if(S.cheeks==='blush')return `<ellipse cx="81" cy="98" rx="6.5" ry="3.8" fill="#ff5c8a" opacity=".32"/><ellipse cx="119" cy="98" rx="6.5" ry="3.8" fill="#ff5c8a" opacity=".32"/>`;
- if(S.cheeks==='freckles'){let o='';[[78,95],[83,97],[80,100],[86,94.5],[122,95],[117,97],[120,100],[114,94.5]].forEach(([x,y])=>o+=`<circle cx="${x}" cy="${y}" r="1" fill="${c}" opacity=".75"/>`);return o;}
- if(S.cheeks==='mark')return `<circle cx="112" cy="104" r="1.7" fill="#2a1a1a"/>`;
+ if(S.cheeks==='blush')return `<ellipse cx="81" cy="98" rx="7.5" ry="4.4" fill="#ff5c8a" opacity=".34" filter="url(#${uid}b2)"/><ellipse cx="119" cy="98" rx="7.5" ry="4.4" fill="#ff5c8a" opacity=".34" filter="url(#${uid}b2)"/>`;
+ if(S.cheeks==='freckles'){let o='';[[78,95],[83,97],[80,100],[86,94.5],[122,95],[117,97],[120,100],[114,94.5]].forEach(([x,y])=>o+=`<circle cx="${x}" cy="${y}" r="1" fill="${c}" opacity=".6"/>`);return o;}
+ if(S.cheeks==='mark')return `<circle cx="112" cy="104" r="1.6" fill="#2a1a1a" opacity=".85"/>`;
  return '';
 }
 function glassesSVG(S){
- const f=S.accColor,t='rgba(190,225,255,.2)';
- const arms=`<path d="M77 83 L66.5 82 M123 83 L133.5 82" stroke="${f}" stroke-width="2" stroke-linecap="round"/>`;
+ const f=S.accColor,t='rgba(200,230,255,.18)',w=1.9;
+ const arms=`<path d="M77 83 Q71 82 66.5 82 M123 83 Q129 82 133.5 82" stroke="${f}" stroke-width="1.6" stroke-linecap="round" fill="none"/>`;
+ const shine=(x,y)=>`<path d="M${x} ${y} l5 -3" stroke="#fff" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/>`;
  switch(S.glasses){
-  case 'round':return arms+`<circle cx="86" cy="84" r="10" fill="${t}" stroke="${f}" stroke-width="2.4"/><circle cx="114" cy="84" r="10" fill="${t}" stroke="${f}" stroke-width="2.4"/><path d="M96 83 Q100 80 104 83" stroke="${f}" stroke-width="2.2" fill="none"/>`;
-  case 'square':return arms+`<rect x="76" y="76" width="20" height="16" rx="3.5" fill="${t}" stroke="${f}" stroke-width="2.4"/><rect x="104" y="76" width="20" height="16" rx="3.5" fill="${t}" stroke="${f}" stroke-width="2.4"/><path d="M96 80 H104" stroke="${f}" stroke-width="2.2"/>`;
-  case 'sun':return arms+`<rect x="76" y="76" width="20" height="16" rx="6" fill="#1b1b1f" fill-opacity=".88" stroke="${f}" stroke-width="2"/><rect x="104" y="76" width="20" height="16" rx="6" fill="#1b1b1f" fill-opacity=".88" stroke="${f}" stroke-width="2"/><path d="M96 80 H104" stroke="${f}" stroke-width="2.4"/><path d="M80 79 L86 79 M108 79 L114 79" stroke="#fff" stroke-opacity=".5" stroke-width="1.6" stroke-linecap="round"/>`;
-  case 'cateye':return arms+`<path d="M75 81 Q77 74 96 78 Q96 92 86 93 Q75 93 75 81Z" fill="${t}" stroke="${f}" stroke-width="2.3" stroke-linejoin="round"/><path d="M125 81 Q123 74 104 78 Q104 92 114 93 Q125 93 125 81Z" fill="${t}" stroke="${f}" stroke-width="2.3" stroke-linejoin="round"/><path d="M96 80 Q100 78 104 80" stroke="${f}" stroke-width="2" fill="none"/>`;
-  case 'aviator':return arms+`<path d="M76 77 L97 77 Q97 94 86 94 Q76 92 76 77Z" fill="rgba(120,90,40,.25)" stroke="${f}" stroke-width="2" stroke-linejoin="round"/><path d="M124 77 L103 77 Q103 94 114 94 Q124 92 124 77Z" fill="rgba(120,90,40,.25)" stroke="${f}" stroke-width="2" stroke-linejoin="round"/><path d="M97 79 Q100 76 103 79" stroke="${f}" stroke-width="2" fill="none"/>`;
+  case 'round':return arms+`<circle cx="86" cy="84" r="10" fill="${t}" stroke="${f}" stroke-width="${w}"/><circle cx="114" cy="84" r="10" fill="${t}" stroke="${f}" stroke-width="${w}"/><path d="M96 83 Q100 80 104 83" stroke="${f}" stroke-width="1.8" fill="none"/>`+shine(80,80)+shine(108,80);
+  case 'square':return arms+`<path d="${rrD(76,76,20,16,6)}" fill="${t}" stroke="${f}" stroke-width="${w}"/><path d="${rrD(104,76,20,16,6)}" fill="${t}" stroke="${f}" stroke-width="${w}"/><path d="M96 80 Q100 78 104 80" stroke="${f}" stroke-width="1.8" fill="none"/>`+shine(80,80)+shine(108,80);
+  case 'sun':return arms+`<path d="${rrD(76,76,20,16,7)}" fill="#1b1b1f" fill-opacity=".86" stroke="${f}" stroke-width="1.7"/><path d="${rrD(104,76,20,16,7)}" fill="#1b1b1f" fill-opacity=".86" stroke="${f}" stroke-width="1.7"/><path d="M96 80 Q100 78 104 80" stroke="${f}" stroke-width="2" fill="none"/>`+shine(80,80)+shine(108,80);
+  case 'cateye':return arms+`<path d="M75 81 Q77 74 96 78 Q96 92 86 93 Q75 93 75 81Z" fill="${t}" stroke="${f}" stroke-width="${w}" stroke-linejoin="round"/><path d="M125 81 Q123 74 104 78 Q104 92 114 93 Q125 93 125 81Z" fill="${t}" stroke="${f}" stroke-width="${w}" stroke-linejoin="round"/><path d="M96 80 Q100 78 104 80" stroke="${f}" stroke-width="1.8" fill="none"/>`;
+  case 'aviator':return arms+`<path d="M76 77 Q86 75 97 77 Q97 94 86 94 Q76 92 76 77Z" fill="rgba(120,90,40,.25)" stroke="${f}" stroke-width="1.8" stroke-linejoin="round"/><path d="M124 77 Q114 75 103 77 Q103 94 114 94 Q124 92 124 77Z" fill="rgba(120,90,40,.25)" stroke="${f}" stroke-width="1.8" stroke-linejoin="round"/><path d="M97 79 Q100 76 103 79" stroke="${f}" stroke-width="1.8" fill="none"/>`;
  }
  return '';
 }
-function earringSVG(S,rx){
+function earringSVG(S,rx,uid){
  const f=S.accColor;let o='';
  for(const s of[-1,1]){const x=100+s*(rx+.5);
-  if(S.ears==='studs')o+=`<circle cx="${x}" cy="93" r="2.5" fill="${f}" stroke="${OL}" stroke-width=".6"/>`;
-  if(S.ears==='hoops')o+=`<circle cx="${x}" cy="99" r="5.8" fill="none" stroke="${f}" stroke-width="1.9"/>`;
-  if(S.ears==='drops')o+=`<line x1="${x}" y1="93" x2="${x}" y2="102" stroke="${f}" stroke-width="1.2"/><circle cx="${x}" cy="105" r="3.2" fill="${f}" stroke="${OL}" stroke-width=".6"/>`;
+  if(S.ears==='studs')o+=soft(uid,elD(x,93,2.6,2.6),f,{sh:.3,bw:2,shc:shade(f,-.5)});
+  if(S.ears==='hoops')o+=`<circle cx="${x}" cy="99" r="5.8" fill="none" stroke="${f}" stroke-width="1.7"/>`;
+  if(S.ears==='drops')o+=`<line x1="${x}" y1="93" x2="${x}" y2="102" stroke="${f}" stroke-width="1.1"/>`+soft(uid,elD(x,105,3.2,3.6),f,{sh:.3,bw:2,shc:shade(f,-.5)});
  }
  return o;
 }
-function hatSVG(S){
- const c=S.hatColor,d=shade(c,-.22),l=shade(c,.3),st=`stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"`;
+function hatSVG(S,uid){
+ const c=S.hatColor,d=shade(c,-.22),l=shade(c,.3),O={shc:shade(c,-.6),sh:.34,bw:6},Q=(p,f,e)=>soft(uid,p,f,Object.assign({},O,e||{}));
  switch(S.hat){
-  case 'cap':return `<path d="M64 62 C64 40 80 30 100 30 C120 30 136 40 136 62Z" fill="${c}" ${st}/><path d="M118 61 C140 58 158 62 162 69 C146 72 132 69 118 66Z" fill="${d}" ${st}/><path d="M64 62 H136" stroke="${d}" stroke-width="3"/><circle cx="100" cy="30" r="3" fill="${d}"/>`;
-  case 'beanie':return `<path d="M64 66 C62 36 80 24 100 24 C120 24 138 36 136 66Z" fill="${c}" ${st}/><path d="M62 60 Q100 50 138 60 L138 73 Q100 63 62 73Z" fill="${d}" ${st}/><circle cx="100" cy="19" r="7" fill="${l}" ${st}/>`;
-  case 'bucket':return `<path d="M68 64 C68 40 82 34 100 34 C118 34 132 40 132 64Z" fill="${c}" ${st}/><path d="M52 66 Q100 52 148 66 Q148 77 100 75 Q52 77 52 66Z" fill="${d}" ${st}/><path d="M68 58 H132" stroke="${l}" stroke-width="3"/>`;
-  case 'beret':return `<ellipse cx="106" cy="48" rx="37" ry="16" transform="rotate(-8 106 48)" fill="${c}" ${st}/><circle cx="108" cy="32" r="3.4" fill="${d}"/>`;
-  case 'cowboy':return `<path d="M44 62 Q70 76 100 68 Q130 76 156 62 Q150 50 138 56 L134 44 Q118 38 100 40 Q82 38 66 44 L62 56 Q50 50 44 62Z" fill="${c}" ${st}/><path d="M64 56 Q100 66 136 56" stroke="${d}" stroke-width="4" fill="none"/>`;
-  case 'sunhat':return `<ellipse cx="100" cy="58" rx="66" ry="14" fill="${l}" ${st}/><path d="M70 58 C70 34 84 27 100 27 C116 27 130 34 130 58Z" fill="${l}" ${st}/><path d="M70 52 H130 V59 H70Z" fill="${c}" ${st}/>`;
-  case 'headband':return `<path d="M65 64 Q100 38 135 64" stroke="${c}" stroke-width="6" fill="none" stroke-linecap="round"/>`;
-  case 'bow':return `<path d="M126 52 L148 40 L148 64Z M126 52 L104 40 L104 64Z" fill="${c}" ${st}/><circle cx="126" cy="52" r="5" fill="${d}" ${st}/>`;
-  case 'crown':return `<path d="M70 56 L74 30 L88 44 L100 26 L112 44 L126 30 L130 56Z" fill="#f2c14e" ${st}/><circle cx="100" cy="46" r="3" fill="#e63946"/><circle cx="82" cy="50" r="2.2" fill="#4cc9f0"/><circle cx="118" cy="50" r="2.2" fill="#4cc9f0"/>`;
+  case 'cap':return Q('M64 62 C62 38 80 29 100 29 C120 29 138 38 136 62 C120 58 80 58 64 62Z',c)+Q('M118 61 C140 57 158 62 162 70 C146 74 132 71 118 66Z',d,{sh:.28})+`<circle cx="100" cy="29.5" r="3" fill="${d}"/>`;
+  case 'beanie':return Q('M64 66 C60 36 80 22 100 22 C120 22 140 36 136 66Z',c)+Q('M62 60 Q100 50 138 60 L139 73 Q100 63 61 73Z',d,{sh:.22,bw:4})+Q(elD(100,19,8,7.5),l,{sh:.3,bw:3});
+  case 'bucket':return Q('M68 64 C66 40 82 33 100 33 C118 33 134 40 132 64Z',c)+Q('M50 67 Q100 50 150 67 C152 78 104 78 100 76 C96 78 48 78 50 67Z',d,{sh:.26})+`<path d="M69 57 Q100 62 131 57" stroke="${l}" stroke-width="3" fill="none"/>`;
+  case 'beret':return `<g transform="rotate(-8 106 48)">`+Q(elD(106,48,37,16),c)+`</g>`+Q(elD(109,32,3.4,3),d,{sh:.2,bw:2});
+  case 'cowboy':return Q('M44 62 C58 76 80 72 100 68 C120 72 142 76 156 62 C150 50 140 54 137 56 C136 48 134 44 130 42 C118 38 82 38 70 42 C66 44 64 48 63 56 C60 54 50 50 44 62Z',c)+`<path d="M64 56 Q100 66 136 56" stroke="${d}" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+  case 'sunhat':return Q(elD(100,58,66,14),l,{sh:.28})+Q('M70 58 C68 34 84 27 100 27 C116 27 132 34 130 58Z',l)+Q('M70 52 Q100 58 130 52 L130 59 Q100 65 70 59Z',c,{sh:.2,bw:3});
+  case 'headband':return `<path d="M65 64 Q100 38 135 64" stroke="${shade(c,-.3)}" stroke-width="7" fill="none" stroke-linecap="round" opacity=".35" filter="url(#${uid}b1)"/><path d="M65 64 Q100 38 135 64" stroke="${c}" stroke-width="6" fill="none" stroke-linecap="round"/>`;
+  case 'bow':return Q('M126 52 C136 40 148 38 150 46 C152 56 148 64 144 64 C138 60 132 56 126 52Z',c)+Q('M126 52 C116 40 104 38 102 46 C100 56 104 64 108 64 C114 60 120 56 126 52Z',c)+Q(elD(126,52,5,5),d,{sh:.2,bw:2});
+  case 'crown':return Q('M70 56 L73 30 Q74 28 76 30 L88 44 L98 27 Q100 25 102 27 L112 44 L124 30 Q126 28 127 30 L130 56 Q100 62 70 56Z','#f2c14e',{rb:'#f2c14e',shc:'#7a5a00'})+`<circle cx="100" cy="47" r="3" fill="#e63946"/><circle cx="82" cy="51" r="2.2" fill="#4cc9f0"/><circle cx="118" cy="51" r="2.2" fill="#4cc9f0"/>`;
  }
  return '';
 }
-function neckSVG(S,G){
- const {cx}=G,nc=S.neckColor,f=S.accColor,dk=shade(nc,-.25);
+function neckSVG(S,G,uid){
+ const {cx}=G,nc=S.neckColor,f=S.accColor,dk=shade(nc,-.4),Q=(p,fl,e)=>soft(uid,p,fl,Object.assign({shc:dk,sh:.3,bw:5},e||{}));
  switch(S.neck){
-  case 'necklace':return `<path d="M84 128 Q100 158 116 128" stroke="${f}" stroke-width="1.6" fill="none"/><circle cx="100" cy="146" r="3.4" fill="${f}" stroke="${OL}" stroke-width=".6"/>`;
-  case 'pearls':{let o='';for(let i=0;i<=12;i++){const t=i/12,x=(1-t)*(1-t)*84+2*(1-t)*t*100+t*t*116,y=(1-t)*(1-t)*128+2*(1-t)*t*158+t*t*128;o+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.8" fill="#f6f1e8" stroke="#cfc6b8" stroke-width=".7"/>`;}return o;}
+  case 'necklace':return `<path d="M84 128 Q100 158 116 128" stroke="${f}" stroke-width="1.5" fill="none"/>`+soft(uid,elD(100,147,3.4,3.8),f,{sh:.3,bw:2,shc:shade(f,-.5)});
+  case 'pearls':{let o='';for(let i=0;i<=12;i++){const t=i/12,x=(1-t)*(1-t)*84+2*(1-t)*t*100+t*t*116,y=(1-t)*(1-t)*128+2*(1-t)*t*158+t*t*128;o+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.8" fill="#f6f1e8" stroke="#bfb5a4" stroke-opacity=".7" stroke-width=".6"/><circle cx="${(x-.8).toFixed(1)}" cy="${(y-.9).toFixed(1)}" r=".8" fill="#fff"/>`;}return o;}
   case 'choker':return `<path d="M86 123 Q100 134 114 123" stroke="${nc}" stroke-width="3.6" fill="none" stroke-linecap="round"/>`;
-  case 'scarf':return `<path d="M104 142 L121 146 L129 198 L111 194Z" fill="${nc}" stroke="${OL}" stroke-width="1.2"/><path d="M110 180 L127 184 M111 190 L128 194" stroke="${dk}" stroke-width="1"/><path d="M71 124 Q100 146 129 124 L132 139 Q100 160 68 139Z" fill="${nc}" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/><path d="M76 132 Q100 150 124 132" stroke="${dk}" stroke-width="1" fill="none"/>`;
-  case 'tie':return `<path d="M95 128 L105 128 L103 138 L97 138Z" fill="${nc}" stroke="${OL}"/><path d="M97 138 L103 138 L109 188 L100 197 L91 188Z" fill="${nc}" stroke="${OL}" stroke-linejoin="round"/>`;
-  case 'bowtie':return `<path d="M100 134 L83 125 L83 143Z M100 134 L117 125 L117 143Z" fill="${nc}" stroke="${OL}" stroke-linejoin="round"/><rect x="95.5" y="129" width="9" height="10" rx="2.5" fill="${dk}"/>`;
+  case 'scarf':return Q('M104 142 C112 142 118 144 121 146 C126 166 128 184 129 198 Q120 200 111 194 C109 178 106 160 104 142Z',nc)+Q('M71 124 Q100 146 129 124 C131 130 132 134 132 139 Q100 160 68 139 C68 134 69 130 71 124Z',nc,{sh:.4});
+  case 'tie':return Q('M95 128 L105 128 L103 138 L97 138Z',nc,{rb:nc})+Q('M97 138 L103 138 C105 156 107 172 109 188 Q100 200 91 188 C93 172 95 156 97 138Z',nc);
+  case 'bowtie':return Q('M100 134 C92 126 86 124 83 126 C81 134 81 138 83 143 C86 145 92 142 100 134Z',nc,{rb:nc})+Q('M100 134 C108 126 114 124 117 126 C119 134 119 138 117 143 C114 145 108 142 100 134Z',nc,{rb:nc})+Q(rrD(95.5,129,9,10,3.5),dk,{sh:.1,bw:2});
  }
  return '';
 }
-function bagBack(S,G){
+function bagBack(S,G,uid){
  if(S.bag!=='backpack')return '';
- return `<rect x="${G.cx-G.sw+1}" y="136" width="${2*G.sw-2}" height="88" rx="18" fill="${S.bagColor}" stroke="${OL}" stroke-width="1.2"/><path d="M${G.cx-8} 134 Q${G.cx} 126 ${G.cx+8} 134" stroke="${shade(S.bagColor,-.3)}" stroke-width="3" fill="none"/>`;
+ return soft(uid,rrD(G.cx-G.sw+1,136,2*G.sw-2,88,20),S.bagColor,{shc:shade(S.bagColor,-.6),sh:.35,bw:8});
 }
-function bagFront(S,G){
- const {cx,sw,ww,hw}=G,c=S.bagColor,d=shade(c,-.3);
+function bagFront(S,G,uid){
+ const {cx,sw,ww,hw}=G,c=S.bagColor,d=shade(c,-.32),Q=(p,f,e)=>soft(uid,p,f,Object.assign({shc:shade(c,-.6),sh:.34,bw:5},e||{}));
+ const strap=(p,w)=>`<path d="${p}" stroke="${d}" stroke-opacity=".55" stroke-width="${w+1.6}" fill="none" stroke-linecap="round"/><path d="${p}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`;
  switch(S.bag){
-  case 'backpack':return [-1,1].map(s=>`<path d="M${cx+s*sw*.5} 131 Q${cx+s*sw*.72} 168 ${cx+s*ww*.72} 204" stroke="${OL}" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M${cx+s*sw*.5} 131 Q${cx+s*sw*.72} 168 ${cx+s*ww*.72} 204" stroke="${c}" stroke-width="7" fill="none" stroke-linecap="round"/>`).join('')+`<path d="M${cx-sw*.62} 164 H${cx+sw*.62}" stroke="${d}" stroke-width="3"/>`;
-  case 'shoulder':{const bx=cx+ww+6;return `<path d="M${cx+sw*.5} 131 Q${cx+sw+4} 168 ${bx+6} 204" stroke="${c}" stroke-width="3.4" fill="none"/><rect x="${bx-2}" y="200" width="30" height="26" rx="6" fill="${c}" stroke="${OL}" stroke-width="1.2"/><path d="M${bx-2} 208 H${bx+28}" stroke="${d}" stroke-width="2"/><circle cx="${bx+13}" cy="211" r="2.2" fill="${S.accColor}"/>`;}
-  case 'cross':{const bx=cx-ww-30;return `<path d="M${cx+sw*.45} 131 L${bx+22} 204" stroke="${c}" stroke-width="3.4" fill="none"/><rect x="${bx}" y="200" width="28" height="24" rx="6" fill="${c}" stroke="${OL}" stroke-width="1.2"/><path d="M${bx} 207 H${bx+28}" stroke="${d}" stroke-width="2"/><circle cx="${bx+14}" cy="210" r="2.2" fill="${S.accColor}"/>`;}
-  case 'handbag':{const hx=cx+sw+8;return `<path d="M${hx-9} 232 C${hx-9} 216 ${hx+11} 216 ${hx+11} 232" stroke="${d}" stroke-width="3" fill="none"/><rect x="${hx-17}" y="230" width="36" height="26" rx="7" fill="${c}" stroke="${OL}" stroke-width="1.2"/><circle cx="${hx+1}" cy="241" r="2.4" fill="${S.accColor}"/>`;}
-  case 'tote':{const hx=cx+sw+8;return `<path d="M${hx-10} 234 C${hx-12} 214 ${hx+14} 214 ${hx+12} 234" stroke="${d}" stroke-width="3.4" fill="none"/><path d="M${hx-20} 232 H${hx+22} L${hx+19} 274 H${hx-17}Z" fill="${c}" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/><path d="M${hx-18} 242 H${hx+20}" stroke="${d}" stroke-width="2"/>`;}
+  case 'backpack':return [-1,1].map(s=>strap(`M${cx+s*sw*.5} 131 Q${cx+s*sw*.72} 168 ${cx+s*ww*.72} 204`,7)).join('');
+  case 'shoulder':{const bx=cx+ww+6;return strap(`M${cx+sw*.5} 131 Q${cx+sw+4} 168 ${bx+6} 204`,3)+Q(rrD(bx-2,200,30,26,8),c)+`<path d="M${bx-2} 209 Q${bx+13} 213 ${bx+28} 209" stroke="${d}" stroke-opacity=".6" stroke-width="1.6" fill="none"/>`+soft(uid,elD(bx+13,214,2.2,2.2),S.accColor,{sh:.2,bw:2});}
+  case 'cross':{const bx=cx-ww-30;return strap(`M${cx+sw*.45} 131 L${bx+22} 204`,3)+Q(rrD(bx,200,28,24,8),c)+`<path d="M${bx} 208 Q${bx+14} 212 ${bx+28} 208" stroke="${d}" stroke-opacity=".6" stroke-width="1.6" fill="none"/>`+soft(uid,elD(bx+14,213,2.2,2.2),S.accColor,{sh:.2,bw:2});}
+  case 'handbag':{const hx=cx+sw+8;return strap(`M${hx-9} 232 C${hx-9} 216 ${hx+11} 216 ${hx+11} 232`,2.8)+Q(rrD(hx-17,230,36,26,9),c)+soft(uid,elD(hx+1,241,2.4,2.4),S.accColor,{sh:.2,bw:2});}
+  case 'tote':{const hx=cx+sw+8;return strap(`M${hx-10} 234 C${hx-12} 214 ${hx+14} 214 ${hx+12} 234`,3.2)+Q(`M${hx-20},232 H${hx+22} Q${hx+22},234 ${hx+21},238 L${hx+19},270 Q${hx+18},275 ${hx+12},275 H${hx-10} Q${hx-16},275 ${hx-17},270 L${hx-19},238 Q${hx-20},234 ${hx-20},232Z`,c);}
  }
  return '';
 }
-function wristSVG(S,G){
+function wristSVG(S,G,uid){
  if(S.wrist==='none')return '';
- const a=armPts(G,-1),x=a.x1+(a.x2-a.x1)*.9,y=a.y1+(a.y2-a.y1)*.9,w=G.aw+2.4;
- if(S.wrist==='watch')return `<rect x="${x-w/2}" y="${y-3}" width="${w}" height="7" rx="2" fill="#2b2b30"/><circle cx="${x}" cy="${y+.5}" r="5" fill="${S.accColor}" stroke="#222" stroke-width="1.2"/><path d="M${x} ${y+.5} V${y-2.2} M${x} ${y+.5} H${x+2}" stroke="#222" stroke-width=".9"/>`;
- return `<rect x="${x-w/2}" y="${y-2}" width="${w}" height="4.5" rx="2" fill="${S.accColor}" stroke="${OL}" stroke-width=".7"/><circle cx="${x+2}" cy="${y+4.5}" r="2" fill="${S.accColor}" stroke="${OL}" stroke-width=".6"/>`;
+ const [x,y]=armC(G,-1,.9),w=G.aw*(1-.36*.9)+2;
+ if(S.wrist==='watch')return soft(uid,rrD(x-w/2,y-3,w,7,3),'#2b2b30',{sh:.2,bw:2})+soft(uid,elD(x,y+.5,5,5),S.accColor,{sh:.3,bw:2,shc:shade(S.accColor,-.5)})+`<path d="M${x} ${y+.5} V${y-2.2} M${x} ${y+.5} H${x+2}" stroke="#222" stroke-width=".9" stroke-linecap="round"/>`;
+ return soft(uid,rrD(x-w/2,y-2,w,4.6,2.3),S.accColor,{sh:.3,bw:2,shc:shade(S.accColor,-.5)})+soft(uid,elD(x+2,y+4.5,2,2),S.accColor,{sh:.2,bw:1.5});
 }
-function beltSVG(S,G){
+function beltSVG(S,G,uid){
  if(S.belt==='none')return '';
  const {cx,ww}=G;
- return `<rect x="${cx-ww-4}" y="186" width="${2*ww+8}" height="8" rx="2" fill="${S.beltColor}" stroke="${OL}" stroke-width="1"/><rect x="${cx-5}" y="185" width="10" height="10" rx="2" fill="none" stroke="${S.accColor}" stroke-width="2.4"/>`;
+ return soft(uid,rrD(cx-ww-4,186,2*ww+8,8,4),S.beltColor,{shc:shade(S.beltColor,-.6),sh:.3,bw:3})+`<path d="${rrD(cx-5,185,10,10,3)}" fill="none" stroke="${S.accColor}" stroke-width="2.2"/>`;
 }
 
 /* ---------- compose ---------- */
 function avatarSVG(S,uid,opts){
- opts=opts||{};uid=uid||'a';
- const G=geom(S),{cx,hw}=G,sk=S.skin;
+ opts=opts||{};uid=uid||'a';SID=0;
+ const G=geom(S),{cx,hw}=G,sk=S.skin,hc=S.hairColor;
  const rx={boy:34,girl:31.5,neutral:33}[S.gender];
  const tId=uid+'t',bId=uid+'b';
- const defs=patDef(tId,S.topPat,S.topColor,S.topPatColor)+patDef(bId,S.botPat,S.botColor,S.botPatColor);
+ const defs=patDef(tId,S.topPat,S.topColor,S.topPatColor)+patDef(bId,S.botPat,S.botColor,S.botPatColor)+
+  `<filter id="${uid}bl" filterUnits="userSpaceOnUse" x="-60" y="-60" width="320" height="480"><feGaussianBlur stdDeviation="3.4"/></filter>`+
+  `<filter id="${uid}b2" filterUnits="userSpaceOnUse" x="-60" y="-60" width="320" height="480"><feGaussianBlur stdDeviation="2.6"/></filter>`+
+  `<filter id="${uid}b1" filterUnits="userSpaceOnUse" x="-60" y="-60" width="320" height="480"><feGaussianBlur stdDeviation="1.1"/></filter>`+
+  `<filter id="${uid}b05" filterUnits="userSpaceOnUse" x="-60" y="-60" width="320" height="480"><feGaussianBlur stdDeviation=".35"/></filter>`+
+  `<linearGradient id="${uid}lt" gradientUnits="userSpaceOnUse" x1="38" y1="0" x2="172" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#1b0f2e" stop-opacity=".16"/></linearGradient>`+
+  `<radialGradient id="${uid}sg" cx=".4" cy=".3" r=".9"><stop offset="0" stop-color="${shade(sk,.14)}"/><stop offset=".6" stop-color="${sk}"/><stop offset="1" stop-color="${shade(sk,-.1)}"/></radialGradient>`+
+  `<linearGradient id="${uid}hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${shade(hc,.22)}"/><stop offset=".45" stop-color="${hc}"/><stop offset="1" stop-color="${shade(hc,-.25)}"/></linearGradient>`;
  const tf=fillOf(tId,S.topPat,S.topColor),bf=fillOf(bId,S.botPat,S.botColor);
- const H=hairParts(S);
- const head=`<path d="M${100-rx} 78 C${100-rx} 50 ${100-rx*.5} 44 100 44 C${100+rx*.5} 44 ${100+rx} 50 ${100+rx} 78 C${100+rx} 104 118 122 100 122 C82 122 ${100-rx} 104 ${100-rx} 78Z" fill="${sk}" stroke="${shade(sk,-.2)}" stroke-width="1.2"/>`;
- const ears=[-1,1].map(s=>`<circle cx="${100+s*(rx+.5)}" cy="86" r="6" fill="${sk}" stroke="${shade(sk,-.2)}" stroke-width="1.2"/><circle cx="${100+s*(rx+.5)}" cy="87" r="2.4" fill="${shade(sk,-.1)}"/>`).join('');
+ const H=hairParts(S,uid);
+ const hd=`M${100-rx} 78 C${100-rx} 50 ${100-rx*.5} 44 100 44 C${100+rx*.5} 44 ${100+rx} 50 ${100+rx} 78 C${100+rx} 104 118 122 100 122 C82 122 ${100-rx} 104 ${100-rx} 78Z`;
+ const head=soft(uid,hd,skinFill(uid),{shc:shade(sk,-.55),sh:.34,bw:6,extra:`<ellipse cx="100" cy="116" rx="20" ry="7" fill="${shade(sk,-.5)}" opacity=".18" filter="url(#${uid}b2)"/>`});
+ const ears=[-1,1].map(s=>soft(uid,elD(100+s*(rx+.5),86,6,7),skinFill(uid),{shc:shade(sk,-.55),sh:.3,bw:3,hl:false})+`<ellipse cx="${100+s*(rx+.5)}" cy="87" rx="2.3" ry="3.4" fill="${shade(sk,-.18)}" opacity=".7"/>`).join('');
  const dress=S.top==='dress';
  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 360" width="200" height="360" role="img" aria-label="${esc(opts.label||'Your avatar')}"><defs>${defs}</defs>`+
-  (opts.noShadow?'':`<ellipse cx="100" cy="347" rx="${hw+22}" ry="7" fill="rgba(0,0,0,.22)"/>`)+
-  `<g class="av">`+
-  bagBack(S,G)+H.b+skinBody(S,G)+shoeSVG(S,G,-1)+shoeSVG(S,G,1)+
-  (dress?'':bottomSVG(S,G,bf))+skinTorso(S,G)+topSVG(S,G,tf)+beltSVG(S,G)+neckSVG(S,G)+bagFront(S,G)+wristSVG(S,G)+
-  ears+head+cheeksSVG(S)+noseSVG(S)+mouthSVG(S)+eyeSVG(S,-1,uid)+eyeSVG(S,1,uid)+browSVG(S,-1)+browSVG(S,1)+
-  H.f+earringSVG(S,rx)+glassesSVG(S)+hatSVG(S)+
-  `</g></svg>`;
+  (opts.noShadow?'':`<ellipse cx="100" cy="348" rx="${hw+22}" ry="7" fill="#1b0f2e" opacity=".25" filter="url(#${uid}b2)"/>`)+
+  bagBack(S,G,uid)+H.b+skinBody(S,G,uid)+shoeSVG(S,G,-1,uid)+shoeSVG(S,G,1,uid)+
+  skinTorso(S,G,uid,'core')+(dress?'':bottomSVG(S,G,bf,uid))+skinTorso(S,G,uid,'arms')+topSVG(S,G,tf,uid)+beltSVG(S,G,uid)+neckSVG(S,G,uid)+bagFront(S,G,uid)+wristSVG(S,G,uid)+
+  ears+head+cheeksSVG(S,uid)+noseSVG(S,uid)+mouthSVG(S,uid)+eyeSVG(S,-1,uid)+eyeSVG(S,1,uid)+browSVG(S,-1,uid)+browSVG(S,1,uid)+
+  H.f+earringSVG(S,rx,uid)+glassesSVG(S)+hatSVG(S,uid)+
+  `</svg>`;
 }
 </script>
 <script>
@@ -507,11 +563,9 @@ const palFor=k=>PALS[k]||CLO;
 function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2600);}
 function scene(){const b=BGS[S.bg]||BGS[0];return `linear-gradient(160deg,${b[1][0]},${b[1][1]})`;}
 function draw(){
- $('stageAvatar').innerHTML=avatarSVG(S,'st');
- $('stage').style.background=scene();
- $('miniAvatar').innerHTML=avatarSVG(S,'mi',{noShadow:true});
- $('miniAvatar').style.background=scene();
- const h=$('titleAvatar');h.innerHTML=avatarSVG(S,'ti');
+ if(!$('s-build').hidden){$('stageAvatar').innerHTML=avatarSVG(S,'st');$('stage').style.background=scene();}
+ if(!$('s-desc').hidden){$('miniAvatar').innerHTML=avatarSVG(S,'mi',{noShadow:true});$('miniAvatar').style.background=scene();}
+ if(!$('s-title').hidden)$('titleAvatar').innerHTML=avatarSVG(S,'ti');
 }
 function renderTabs(){
  $('tabs').innerHTML=TABS.map((t,i)=>`<button class="tab" role="tab" type="button" data-i="${i}" aria-selected="${i===tabIdx}">${t[0]}</button>`).join('');
